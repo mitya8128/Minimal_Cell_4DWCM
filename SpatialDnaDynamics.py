@@ -22,6 +22,9 @@ from LatticeFunctions import *
 
 import GIP_rates as GIP
 
+# Running btree_chromo processes, by DNA step number.
+_DNA_PROCESSES = {}
+
 import FreeDTS_functions as fdf
 import cellconfig
 
@@ -187,25 +190,59 @@ def checkLastChromosome(sim_properties):
         
         print("Waiting on BRGDNA to complete configuration")
         
-    DNA_wait = 0
-    
+    # This used to poll with a 10 s step, and the sleep came after the check:
+    # even a configuration that was already there cost 10 s of idling, 15 on
+    # average. Now the btree_chromo process itself is waited on, and where its
+    # object is missing (restart, rescue files) the file is polled often. The
+    # 300 s threshold is kept.
+    DNA_poll = 0.2
+
+    DNA_start = timepy.time()
+
+    process = _DNA_PROCESSES.get(sim_properties['last_DNA_step'])
+
     while not last_DNA_complete:
-        
-        if DNA_wait>=300:
-            
+
+        if (timepy.time() - DNA_start) >= 300:
+
             rescueDNA(sim_properties)
-            
+
             print('Created Rescue Files')
-            
+
             return None
-        
+
+        if process is not None and process.poll() is not None:
+
+            # The process has exited: the file is either there or never will be
+            last_DNA_complete = os.path.isfile(DNAfile)
+
+            if not last_DNA_complete:
+
+                rescueDNA(sim_properties)
+
+                print('Created Rescue Files')
+
+                return None
+
+            break
+
+        timepy.sleep(DNA_poll)
+
         last_DNA_complete = os.path.isfile(DNAfile)
-        
-        timepy.sleep(10)
-        
-        DNA_wait = DNA_wait + 10
-        
-    print("Waited seconds: "+str(DNA_wait))
+
+    if process is not None:
+
+        # The file may still be unfinished: wait for the process to exit
+        try:
+            process.wait(timeout=max(0.0, 300 - (timepy.time() - DNA_start)))
+        except Exception:
+            print('btree_chromo did not exit in time')
+
+        _DNA_PROCESSES.pop(sim_properties['last_DNA_step'], None)
+
+    DNA_wait = timepy.time() - DNA_start
+
+    print("Waited seconds: "+str(round(DNA_wait, 2)))
         
     print("Chromosome configuration ready to load")
         
@@ -540,7 +577,10 @@ def runNewChromosome(time, sim_properties):
     
 #     Popen(DNAargs, stdin=None, stdout=None, stderr=None)
 
-    Popen(DNAargs, stdin=None, stdout=subprocess.DEVNULL, stderr=None)
+    # The process handle is kept in the module, not in sim_properties:
+    # sim_properties is pickled every second and Popen is not picklable.
+    _DNA_PROCESSES[timestep] = Popen(DNAargs, stdin=None,
+                                     stdout=subprocess.DEVNULL, stderr=None)
     
     lastStep = sim_properties['last_DNA_step']
     

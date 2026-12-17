@@ -53,6 +53,20 @@ def updateCountsRDME(RDMEsim, sim_properties, lattice):
 
 
 #########################################################################################
+def lastCMECounts(CMEsim, replicate=1):
+    """The last counts of every species from the CME results file.
+
+    The file layout is the one pySTDLM.PostProcessing.getSpecieTrace reads: the
+    Simulations group, the replicate number with leading zeros, and the
+    SpeciesCounts dataset with a column per species and a row per write.
+    """
+    speciesCounts = CMEsim['Simulations'][str(replicate).zfill(7)]['SpeciesCounts']
+
+    return np.array(speciesCounts[-1,:])
+#########################################################################################
+
+
+#########################################################################################
 def updateCountsCME(sim_properties):
     """
     Inputs:
@@ -87,11 +101,16 @@ def updateCountsCME(sim_properties):
     
     CMEspecies = PP.getSpecies(CMEsim)
     
-    for specie in CMEspecies:
+    # For every species PP.getSpecieTrace re-reads the list of all species
+    # names and searches it linearly, so calling it in a loop over more than two
+    # thousand species cost as many repeat HDF5 reads. The column order of
+    # SpeciesCounts is the order getSpecies returns, so the matrix is read once
+    # and its last row is taken.
+    lastCounts = lastCMECounts(CMEsim)
+    
+    for specieIdx, specie in enumerate(CMEspecies):
         
-        count_trace = PP.getSpecieTrace(CMEsim, specie)
-
-        count = count_trace[-1]
+        count = lastCounts[specieIdx]
         
         if specie in sim_properties['cme_state_tracker']:
             

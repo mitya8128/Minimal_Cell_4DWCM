@@ -143,6 +143,8 @@ def initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirector
     sim_properties['rep_started'] = False
     
     sim_properties['rnap_spacing'] = int(cfg.schedule('rnap_spacing_nt'))
+
+    sim_properties['wide_counts_every_s'] = int(cfg.schedule('wide_counts_every_s'))
     
     sim_properties['secy_states'] = {}
 #     sim_properties['cost_tracker'] = {}

@@ -80,6 +80,8 @@ sim_properties_file = workingDirectory + 'sim_properties.pkl'
 # sim_properties['dna_software_directory'] = str(args.dnaSoftwareDirectory)
 
 # sim_properties['membrane_directory'] = cellconfig.get().path_to('cell.data.membrane_template').format(args.membrane)
+
+sim_properties['cuda_device'] = int(args.cudaDevices)
     
 # sim_properties['division_started'] = False
 
@@ -144,5 +146,9 @@ solver = Solver(sim, sim_properties, region_dict, ribo_site_dict, termination_ti
 sim.finalize()
 
 sim.run(solver=solver, cudaDevices=[int(args.cudaDevices)])
+
+# The row file is appended every second; the wide counts_and_fluxes.csv is
+# rebuilt from it here, since a run can end between rebuilds.
+save.writeWideCounts(sim_properties)
 #########################################################################################
 

@@ -189,6 +189,46 @@ def saveODEfluxes(time, sim_properties, odeResults, model, solver):
 
 
 #########################################################################################
+def _fluxIDs(model):
+    """Flux column names, in the same order as before."""
+    return ['F_' + rxn.getID() for rxn in model.getRxnList()]
+
+
+def _rowsFile(simFolder):
+    return simFolder + 'counts_and_fluxes.rows.csv'
+
+
+def _appendRow(simFolder, time, values):
+    """Append one row: the time and every value for that second.
+
+    The row file is the primary one during a run: appending does not depend on
+    the length of the run, whereas rewriting the wide CSV grew quadratically.
+    """
+    with open(_rowsFile(simFolder), 'a') as fh:
+        fh.write(','.join([repr(float(time))] + [repr(float(v)) for v in values]) + '\n')
+
+
+def writeWideCounts(sim_properties):
+    """Rebuild counts_and_fluxes.csv from the row file.
+
+    The wide file has the same format the old code wrote: a first column Time
+    with species and flux names, then one column per simulated second.
+    """
+    simFolder = sim_properties['working_directory']
+    rowsFile = _rowsFile(simFolder)
+
+    if not os.path.isfile(rowsFile):
+        return None
+
+    table = pd.read_csv(rowsFile)
+    wide = pd.DataFrame(table.iloc[:, 1:].to_numpy().T,
+                        columns=table['Time'].to_numpy())
+    wide.insert(0, 'Time', list(table.columns[1:]))
+    wide.to_csv(simFolder + 'counts_and_fluxes.csv', index=False)
+
+    return None
+
+
 def saveCountsAndFluxes(time, sim_properties, odeResults, model, solver):
     """
     Inputs:
@@ -226,78 +266,54 @@ def saveCountsAndFluxes(time, sim_properties, odeResults, model, solver):
 
     else:
 
-    #             print(pmap)
-    
         if np.rint(time) == 1:
+
+            # Header of the row file and the row for second zero: the initial
+            # counts from the previous second plus the fluxes at the start of
+            # integration.
+            particleDF = pd.read_csv(simFolder+'init_particle_counts.csv')
+
+            with open(_rowsFile(simFolder), 'w') as fh:
+                fh.write(','.join(['Time'] + list(particleDF['Time'])
+                                  + _fluxIDs(model)) + '\n')
 
             resStart = odeResults[0,:]
 
             currentFluxes = solver.calcFlux(0, resStart)
-    #                         print("Is INF:", np.where( np.isinf(finalFluxes) ) )
 
-            # Create list of reactions and fluxes
-            fluxList = []
-            fluxIDs = []
+            startRow = list(particleDF[particleDF.columns[1]])
             for indx,rxn in enumerate(model.getRxnList()):
-                fluxIDs.append('F_' + rxn.getID())
-                fluxList.append( (round_sig(currentFluxes[indx], sig=3)) )
+                startRow.append( (round_sig(currentFluxes[indx], sig=3)) )
 
-            fluxDF = pd.DataFrame()
-
-            fluxDF['Time'] = fluxIDs
-            fluxDF['0.0'] = fluxList
-            
-            particleDF = pd.read_csv(simFolder+'init_particle_counts.csv')
-            
-            resultsDF = pd.concat([particleDF,fluxDF],ignore_index=True)
-            resultsDF.reset_index()
-
-            resultsDF.to_csv(simFolder+'counts_and_fluxes.csv',index=False)
+            _appendRow(simFolder, 0.0, startRow)
 
         new_results = []
-
-        resultsDF = pd.read_csv(simFolder+'counts_and_fluxes.csv')
 
         for specID, count in sim_properties['counts'].items():
 
             new_results.append(count)
             
         # Create an array to save the average value of the metabolic fluxes over the second
-        fluxes = np.empty((0, len(model.getRxnList())), dtype=float)
+        fluxes = np.empty((odeResults.shape[0], len(model.getRxnList())), dtype=float)
         
-        print(odeResults.shape)
-
         for i in range(odeResults.shape[0]):
 
-            flux_transient = solver.calcFlux(0, odeResults[i,:]) # List
-
-            fluxes = np.append(fluxes, [np.asarray(flux_transient)], axis=0)
-
-#         resFinal = odeResults[-1,:]
-
-#         currentFluxes = solver.calcFlux(0, resFinal)
-#         print('End Fluxes: ', len(currentFluxes))
+            fluxes[i,:] = solver.calcFlux(0, odeResults[i,:])
 
         averageFluxes = np.mean(fluxes, axis=0)
-#         print('Avg Fluxes: ', len(averageFluxes))
-#         fluxList = []
-
-#         for indx,rxn in enumerate(model.getRxnList()):
-
-#             fluxList.append( (round_sig(averageFluxes[indx], sig=3)) )
-
-#         resFinal = odeResults[-1,:]
-
-#         currentFluxes = solver.calcFlux(0, resFinal)
 
         for indx,rxn in enumerate(model.getRxnList()):
 
             new_results.append( (round_sig(averageFluxes[indx], sig=3)) )
 
-        resultsDF[np.rint(time)] = new_results
+        _appendRow(simFolder, np.rint(time), new_results)
 
-        resultsDF.to_csv(simFolder+'counts_and_fluxes.csv',index=False)
-        
+        wide_every = sim_properties.get('wide_counts_every_s', 100)
+
+        if wide_every and np.rint(time) % wide_every == 0:
+
+            writeWideCounts(sim_properties)
+
         print('Saved Counts and Fluxes')
         
     return None

@@ -20,6 +20,7 @@ import importlib
 from collections import defaultdict, OrderedDict
 
 import os
+import sys
 
 import time as TIME
 
@@ -59,7 +60,13 @@ def runGCME(sim_properties):
     
     pythonExecutable = sim_properties['head_directory'] + 'Run_CME.py' # sim_properties['working_directory'] + 'run_CME.py'
     
-    os.system("python %s %s"% (pythonExecutable, CSIMfilename) )
+    # sys.executable rather than "python": in environments that only have
+    # python3 the launch failed silently. The device comes from the same flag
+    # as the one RDME uses.
+    cudaDevice = sim_properties.get('cuda_device', 0)
+
+    os.system("%s %s %s %d" % (sys.executable, pythonExecutable, CSIMfilename,
+                               int(cudaDevice)))
 
     return None
 #########################################################################################

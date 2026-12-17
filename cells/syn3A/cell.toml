@@ -56,6 +56,10 @@ dna_update_s = 4.0
 cme_update_s = 1.0
 ode_update_s = 1.0
 translation_update_hooks = 8
+# How often the wide counts_and_fluxes.csv is rebuilt from the row file.
+# The row file is appended every simulated second, the wide one every this many
+# seconds and at the end of the run. 0 means only at the end.
+wide_counts_every_s = 100
 save_every_hooks = 80
 rnap_spacing_nt = 400
 

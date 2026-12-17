@@ -147,14 +147,23 @@ def runODE(y0, solv, model):
     ### With fixed timestepping
     step = 0.01
     totalTime = 1.0
-    results = np.empty((0,len(model.getInitVals())), float)
+
+    # The array is allocated once: np.append in the loop copied the whole
+    # matrix on each of the hundred steps.
+    initVals = model.getInitVals()
+    max_steps = int(np.ceil(totalTime/step))
+    collected = np.empty((max_steps, len(initVals)), float)
+    taken = 0
 
     while integrator.successful() and integrator.t < totalTime:
         currConcentration = integrator.integrate(integrator.t + step)
-#         print(integrator.t)
-        # Silence integrator output for now
-        #print(integrator.t, currConcentration)
-        results = np.append(results, [np.asarray(currConcentration)], axis=0 )
+        if taken == collected.shape[0]:
+            collected = np.concatenate(
+                [collected, np.empty_like(collected)], axis=0)
+        collected[taken,:] = currConcentration
+        taken += 1
+
+    results = collected[:taken,:]
 
 #     results = results[-1,:]
 

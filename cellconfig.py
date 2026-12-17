@@ -62,6 +62,7 @@ REQUIRED = [
     ("schedule.cme_update_s", float),
     ("schedule.ode_update_s", float),
     ("schedule.translation_update_hooks", int),
+    ("schedule.wide_counts_every_s", int),
     ("schedule.save_every_hooks", int),
     ("schedule.rnap_spacing_nt", int),
     ("kinetics.avogadro", float),

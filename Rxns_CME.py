@@ -10,6 +10,7 @@ from collections import defaultdict, OrderedDict
 
 import GIP_rates as GIP
 import cellconfig
+import datacache
 
 
 #########################################################################################
@@ -100,7 +101,7 @@ def tRNAcharging(csim, sim_properties):
     Description:
     """
     
-    RXNS_params = pd.read_excel(cellconfig.get().data_file('kinetic_params'), sheet_name='tRNA Charging')
+    RXNS_params = datacache.excel_sheet(cellconfig.get().data_file('kinetic_params'), sheet_name='tRNA Charging')
     
     for tRNA_aa, rnaIDlist in sim_properties['trna_map'].items():
         

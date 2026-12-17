@@ -14,6 +14,29 @@ import time as TIME
 
 from LatticeFunctions import *
 
+# The tree is built over the cytoplasm shell, and that changes only on growth,
+# so once every few simulated seconds, whereas the hook fires 80 times a second.
+# The key is a hash of the mask itself, so any change of shape rebuilds it.
+import hashlib
+
+_SHELL_TREE = {}
+
+
+def shellTree(cyto_shell):
+    """The shell coordinates and a KD-tree over them."""
+    key = hashlib.blake2b(np.ascontiguousarray(cyto_shell).tobytes(),
+                          digest_size=16).digest()
+
+    cached = _SHELL_TREE.get(key)
+
+    if cached is None:
+        she_coords = np.argwhere(cyto_shell)
+        cached = (she_coords, spatial.KDTree(she_coords))
+        _SHELL_TREE.clear()        # only the current shape is needed
+        _SHELL_TREE[key] = cached
+
+    return cached
+
 #########################################################################################
 def placeRibosomes(lattice, sim_properties, region_dict, ribo_site_dict, updateTranslat=True, growth_step=False):
     """
@@ -37,12 +60,7 @@ def placeRibosomes(lattice, sim_properties, region_dict, ribo_site_dict, updateT
 
     mvPartIdx = 2
     
-    ribosome_centers = np.full((N_edges[0], N_edges[1], N_edges[2]), False)
-    ribosomes = np.full((N_edges[0], N_edges[1], N_edges[2]), False)
-    
-    she_coords = np.argwhere(cyto_shell==True)
-    
-    tree = spatial.KDTree(she_coords)
+    she_coords, tree = shellTree(cyto_shell)
     
     ribo_center_points = np.full((N_edges[0], N_edges[1], N_edges[2]), False)
     
@@ -58,7 +76,7 @@ def placeRibosomes(lattice, sim_properties, region_dict, ribo_site_dict, updateT
 
         centerID = type_dict['center_idx']
 
-        ribo_center_sites = np.argwhere(type_dict['centers']==True)
+        ribo_center_sites = np.argwhere(type_dict['centers'])
         
         try:
             old_ribo_sites = np.concatenate((old_ribo_sites, ribo_center_sites))
@@ -67,7 +85,7 @@ def placeRibosomes(lattice, sim_properties, region_dict, ribo_site_dict, updateT
             
         crossID = type_dict['cross_idx']
 
-        ribo_cross_sites = np.argwhere(type_dict['crosses']==True)
+        ribo_cross_sites = np.argwhere(type_dict['crosses'])
             
         old_ribo_sites = np.concatenate((old_ribo_sites, ribo_cross_sites))
 
@@ -148,7 +166,7 @@ def placeRibosomes(lattice, sim_properties, region_dict, ribo_site_dict, updateT
                             
                             ribo_count = ribo_count + 1
           
-    ribo_center_points = np.argwhere(ribo_center_points==True)
+    ribo_center_points = np.argwhere(ribo_center_points)
         
     ribo_types = ['ribos']
     
@@ -210,7 +228,7 @@ def updateRiboSites(lattice, ribo_site_dict, region_dict):
         crossID = type_dict['cross_idx']
         centerID = type_dict['center_idx']
 
-        old_centers = np.argwhere(region_dict[centerID]['shape']==True)
+        old_centers = np.argwhere(region_dict[centerID]['shape'])
 
         for site in old_centers:
 
@@ -232,7 +250,7 @@ def updateRiboSites(lattice, ribo_site_dict, region_dict):
 
                 continue
 
-        old_cross = np.argwhere(region_dict[crossID]['shape']==True)
+        old_cross = np.argwhere(region_dict[crossID]['shape'])
 
         for site in old_cross:
 
@@ -268,7 +286,7 @@ def updateRiboSites(lattice, ribo_site_dict, region_dict):
 
         crossID = type_dict['cross_idx']
 
-        ribo_sites = np.argwhere(type_dict['crosses']==True)
+        ribo_sites = np.argwhere(type_dict['crosses'])
 
         for site in ribo_sites:
 
@@ -281,7 +299,7 @@ def updateRiboSites(lattice, ribo_site_dict, region_dict):
 
         centerID = type_dict['center_idx']
 
-        ribo_center_sites = np.argwhere(type_dict['centers']==True)
+        ribo_center_sites = np.argwhere(type_dict['centers'])
 
         for site in ribo_center_sites:
 

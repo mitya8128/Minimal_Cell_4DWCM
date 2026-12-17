@@ -64,6 +64,7 @@ def initSimRestart(sim_properties_file, workingDirectoryName, headDirectory, tot
     cfg = cellconfig.activate(configFile or sim_properties.get('config_file'), headDirectory)
     sim_properties['config'] = cfg
     sim_properties['config_file'] = cfg.path
+    sim_properties['wide_counts_every_s'] = int(cfg.schedule('wide_counts_every_s'))
 
     lattice_spacing = sim_properties['lattice_spacing']
 
