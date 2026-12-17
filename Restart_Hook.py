@@ -26,6 +26,7 @@ import numpy as np
 import os
 
 from datetime import datetime
+import cellconfig
 
 
 class MyOwnSolver:
@@ -69,15 +70,24 @@ class MyOwnSolver:
         
 #         self.sim_properties['division_started'] = False
         
+        cfg = sim_properties.get('config') or cellconfig.get()
+        self.cfg = cfg
+
+        # Exchange periods between solvers: these used to be numbers here.
+        self.dna_update_s = cfg.schedule('dna_update_s')
+        self.cme_update_s = cfg.schedule('cme_update_s')
+        self.ode_update_s = cfg.schedule('ode_update_s')
+        self.save_every_hooks = cfg.schedule('save_every_hooks')
+
         self.next_growth_time = self.restart_time + 1.0
         
-        self.next_gCME_time = self.restart_time + 1.0
+        self.next_gCME_time = self.restart_time + self.cme_update_s
         
         self.next_DNA_time = self.restart_time + 0.0
         
-        self.next_metabolism_time = self.restart_time + 1.0
+        self.next_metabolism_time = self.restart_time + self.ode_update_s
         
-        self.translation_update_step = 8
+        self.translation_update_step = cfg.schedule('translation_update_hooks')
         self.ribo_step = 0
         
         self.endLastHook = TIME.time()
@@ -220,7 +230,7 @@ class MyOwnSolver:
 
                     self.region_dict = region_dict
 
-                self.next_DNA_time = self.next_DNA_time + 4.0
+                self.next_DNA_time = self.next_DNA_time + self.dna_update_s
                 
                 print('DNA time: ', TIME.time()-dnastart)
 
@@ -281,7 +291,7 @@ class MyOwnSolver:
 
                 communicate.updateCountsRDME(self.rdme, self.sim_properties, lattice)
 
-                self.next_gCME_time = self.next_gCME_time + 1.0
+                self.next_gCME_time = self.next_gCME_time + self.cme_update_s
                 
                 print('CME time: ', TIME.time()-cmestart)
 
@@ -316,12 +326,12 @@ class MyOwnSolver:
 
 #                         save.saveODEfluxes(time, self.sim_properties, odeResults, model, solver)
 
-                self.next_metabolism_time = self.next_metabolism_time + 1.0
+                self.next_metabolism_time = self.next_metabolism_time + self.ode_update_s
 
                 print('ODE time: ', TIME.time()-odestart)
 
         
-        if (self.complete_steps>=80) or (self.complete_steps==0):
+        if (self.complete_steps>=self.save_every_hooks) or (self.complete_steps==0):
             
             if t>0.99:
                 

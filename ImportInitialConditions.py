@@ -11,6 +11,7 @@ import numpy as np
 import random
 
 import Diffusion as Diff
+import cellconfig
 
 
 #########################################################################################
@@ -77,7 +78,7 @@ def initializeMedium(sim_properties):
     
     sim_properties['medium'] = {}
     
-    sim_medium = pd.read_excel(sim_properties['head_directory'] + 'input_data/initial_concentrations.xlsx', sheet_name='Simulation Medium')
+    sim_medium = pd.read_excel(cellconfig.get().data_file('proteomics'), sheet_name='Simulation Medium')
     
     for row, nutrient in sim_medium.iterrows():
         
@@ -102,7 +103,7 @@ def initializeMetabolites(sim_properties):
     Description:
     """
     
-    metabolite_ic = pd.read_excel(sim_properties['head_directory'] + 'input_data/initial_concentrations.xlsx', sheet_name='Intracellular Metabolites')
+    metabolite_ic = pd.read_excel(cellconfig.get().data_file('proteomics'), sheet_name='Intracellular Metabolites')
 
     for row, metabolite in metabolite_ic.iterrows():
         
@@ -125,7 +126,7 @@ def initializeProteins(sim, sim_properties):
     Description:
     """
     
-    protein_ic = pd.read_excel(sim_properties['head_directory'] + 'input_data/initial_concentrations.xlsx', sheet_name='Comparative Proteomics')
+    protein_ic = pd.read_excel(cellconfig.get().data_file('proteomics'), sheet_name='Comparative Proteomics')
     
     for row, protein in protein_ic.iterrows():
         
@@ -143,7 +144,7 @@ def initializeProteins(sim, sim_properties):
             
             sim_properties['counts']['PM_'+locusNum] = 0
             
-            if 'S ribosomal' in protein['Gene Product']:
+            if cellconfig.get().role('ribosomal_protein_product_match') in protein['Gene Product']:
                 
                 initial_count = max(25, int(initial_count - 500))
             
@@ -190,13 +191,13 @@ def initializeMRNA(sim, sim_properties):
     Description:
     """
     
-    mRNA_ic = pd.read_excel(sim_properties['head_directory'] + 'input_data/kinetic_params.xlsx',sheet_name='Diffusion Coefficient')
+    mRNA_ic = pd.read_excel(cellconfig.get().data_file('kinetic_params'), sheet_name='Diffusion Coefficient')
     
     for row, mRNA in mRNA_ic.iterrows():
         
         locusTag = mRNA['Locus Tag']
         
-        if locusTag.startswith('JCVI'):
+        if locusTag.startswith(cellconfig.get().locus_prefix):
             
             locusNum = locusTag.split('_')[1]
             
@@ -403,8 +404,8 @@ def initializeDegradosomes(sim, region_dict):
         
     Diff.degradosomeDiffusion(sim, 'Degradosome')
     
-    RnaseY = sim.species('P_0359')
-    RnaseJ1 = sim.species('P_0600')
+    RnaseY = sim.species('P_' + cellconfig.get().role_locus('rnase_y'))
+    RnaseJ1 = sim.species('P_' + cellconfig.get().role_locus('rnase_j1'))
     ptnAssoc = sim.rateConst('degAssoc', 1e7, 2)
     
     sim.region('outer_cytoplasm').addReaction([RnaseY, RnaseJ1], [degradosome], ptnAssoc)
@@ -431,7 +432,7 @@ def initializePromoterStrengths(sim_properties):
     
     genome = sim_properties['genome']
     
-    proteomics = pd.read_excel(sim_properties['head_directory'] + 'input_data/initial_concentrations.xlsx', sheet_name='Comparative Proteomics')
+    proteomics = pd.read_excel(cellconfig.get().data_file('proteomics'), sheet_name='Comparative Proteomics')
     
     for locusTag, locusDict in genome.items():
         
@@ -441,7 +442,7 @@ def initializePromoterStrengths(sim_properties):
             
             PtnCount = proteomics.loc[ proteomics['Locus Tag'] == locusTag ]['Sim. Initial Ptn Cnt'].values[0]
             
-            if 'S ribosomal' in PtnName:
+            if cellconfig.get().role('ribosomal_protein_product_match') in PtnName:
                 
                 proxyPromoterStrengths[locusTag] = min(765, 500+PtnCount)
                 
@@ -591,7 +592,7 @@ def initializeProteinMetabolites(sim_properties):
     Description:
     """
 
-    data_file = sim_properties['head_directory'] + 'input_data/protein_metabolites.xlsx'
+    data_file = cellconfig.get().data_file('protein_metabolites')
     
     ptnMets = pd.read_excel(data_file, sheet_name='protein metabolites')
     
@@ -620,7 +621,7 @@ def initializeTrnaCharging(sim_properties):
     Description:
     """
     
-    RXNS_params = pd.read_excel(sim_properties['head_directory'] + 'input_data/kinetic_params.xlsx', sheet_name='tRNA Charging')
+    RXNS_params = pd.read_excel(cellconfig.get().data_file('kinetic_params'), sheet_name='tRNA Charging')
     
     for tRNA_aa, rnaIDlist in sim_properties['trna_map'].items():
         
@@ -683,7 +684,7 @@ def setCmeSpeciesList(sim_properties):
     CmeSpeciesList.append('M_ppi_c')
     CmeSpeciesList.append('M_pi_c')
        
-    trna_RXNS_params = pd.read_excel(sim_properties['head_directory'] + 'input_data/kinetic_params.xlsx', sheet_name='tRNA Charging')
+    trna_RXNS_params = pd.read_excel(cellconfig.get().data_file('kinetic_params'), sheet_name='tRNA Charging')
     
     CmeStatesList = []
             

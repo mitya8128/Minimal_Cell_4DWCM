@@ -12,6 +12,7 @@ from collections import defaultdict, OrderedDict
 import GIP_rates as GIP
 
 import Diffusion as Diff
+import cellconfig
 
 
 #########################################################################################
@@ -197,7 +198,7 @@ def replicationInitiation(sim, sim_properties, restart=False):
     """
     
     oriC = sim.species('oriC')
-    DnaA = sim.species('P_0001')
+    DnaA = sim.species('P_' + cellconfig.get().role_locus('dnaa'))
     
     oriC_part_Idx = sim_properties['chromosome_features']['oriC']['index']
     
@@ -264,7 +265,7 @@ def replicationInitiation(sim, sim_properties, restart=False):
     
     #Diff.proteinDiffusionCyto(sim, 'replisome')
 
-    replisome = sim.species('P_0609')
+    replisome = sim.species('P_' + cellconfig.get().role_locus('replisome'))
         
     for i in range(20, 31):
         
@@ -302,7 +303,7 @@ def translocation_secy(sim, locusNum, aasequence):
     Description:
     """
     
-    secy = sim.species('P_0652')
+    secy = sim.species('P_' + cellconfig.get().role_locus('secy'))
     
     cPTN = sim.species('C_P_'+locusNum)
     PTN = sim.species('P_'+locusNum)
@@ -410,7 +411,7 @@ def addRibosomeBiogenesis(sim, sim_properties):
     Description:
     """
     
-    smallAssemblyFile = sim_properties['head_directory'] + "input_data/oneParamMulder-local_min.json"
+    smallAssemblyFile = cellconfig.get().data_file('ribosome_small_subunit')
     
     assemblyData = json.load(open(smallAssemblyFile))
     
@@ -428,7 +429,7 @@ def addRibosomeBiogenesis(sim, sim_properties):
     
     bindingRates = { p['rate_id']: p for p in assemblyData['parameters'] if p['rate_id'] in set(r['rate_id'] for r in assemblyRxns) }
     
-    rnasequence = sim_properties['genome']['JCVISYN3A_0069']['RNAsequence']
+    rnasequence = sim_properties['genome'][cellconfig.get().role_list('rrna_16s')[0]]['RNAsequence']
 
     for rxn in assemblyRxns:
         
@@ -454,7 +455,7 @@ def addRibosomeBiogenesis(sim, sim_properties):
             
         elif rxn['intermediate'] == 'R':
             
-            assemblySubstrateNames = ['R_0069', 'R_0534']
+            assemblySubstrateNames = cellconfig.get().role_species('R_', 'rrna_16s')
         
         for substrateName in assemblySubstrateNames:
             
@@ -465,13 +466,13 @@ def addRibosomeBiogenesis(sim, sim_properties):
             sim.region('DNA').addReaction([riboPtnSubstrate, assemblySubstrate], [assemblyProduct], bindRate)
             
             
-    LargeAssemblyFile = sim_properties['head_directory'] + 'input_data/LargeSubunit.xlsx'
+    LargeAssemblyFile = cellconfig.get().data_file('ribosome_large_subunit')
     
     rateConstants = pd.read_excel(LargeAssemblyFile, sheet_name='parameters', index_col=None)
     
     assemblyRxns = pd.read_excel(LargeAssemblyFile, sheet_name='reactions', index_col=None)
     
-    rnasequence = sim_properties['genome']['JCVISYN3A_0068']['RNAsequence']
+    rnasequence = sim_properties['genome'][cellconfig.get().role_list('rrna_23s')[0]]['RNAsequence']
     
     for index, rxn in assemblyRxns.iterrows():
         
@@ -489,7 +490,7 @@ def addRibosomeBiogenesis(sim, sim_properties):
             
         if riboPtnID == '5S':
             
-            assemblySubstrateNames = ['R_0067', 'R_0532']
+            assemblySubstrateNames = cellconfig.get().role_species('R_', 'rrna_5s')
             
         else:
             
@@ -505,7 +506,7 @@ def addRibosomeBiogenesis(sim, sim_properties):
             
         elif rxn['intermediate'] == 'R':
             
-            assemblyIntermediateNames = ['R_0068', 'R_0533']
+            assemblyIntermediateNames = cellconfig.get().role_species('R_', 'rrna_23s')
             
         assemblyProduct = sim.species(rxn['product'])
         
@@ -548,9 +549,9 @@ def addRNAPassembly(sim, sim_properties):
     Description:
     """
     
-    alpha = sim.species('P_0645')
-    beta1 = sim.species('P_0804')
-    beta2 = sim.species('P_0803')
+    alpha = sim.species('P_' + cellconfig.get().role_locus('rnap_alpha'))
+    beta1 = sim.species('P_' + cellconfig.get().role_locus('rnap_beta'))
+    beta2 = sim.species('P_' + cellconfig.get().role_locus('rnap_beta_prime'))
     
     aa = sim.species('RNAP_aa')
     aa_b1 = sim.species('RNAP_aab1')

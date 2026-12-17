@@ -28,10 +28,11 @@ import ImportInitialConditions as IC
 import Rxns_RDME
 
 import pickle
+import cellconfig
 
 
 #########################################################################################
-def initSimRestart(sim_properties_file, workingDirectoryName, headDirectory, totalTime=None):
+def initSimRestart(sim_properties_file, workingDirectoryName, headDirectory, totalTime=None, configFile=None):
     """
     Inputs:
     Returns:
@@ -58,23 +59,19 @@ def initSimRestart(sim_properties_file, workingDirectoryName, headDirectory, tot
     
     filename = simFolder + 'MinCell_restart_{:d}.lm'.format(restart_time)
 
-    lattice_spacing = sim_properties['lattice_spacing']
-    
-    if lattice_spacing == 8e-9:
+    # The same configuration as the original run: its path is in the saved
+    # sim_properties, if that run was started with a config at all.
+    cfg = cellconfig.activate(configFile or sim_properties.get('config_file'), headDirectory)
+    sim_properties['config'] = cfg
+    sim_properties['config_file'] = cfg.path
 
-        N_edges_x = 96 # Number of subvolumes making up and edge of the simulation space N x N x N
-        N_edges_y = 96
-        N_edges_z = 128
-    
-    elif lattice_spacing == 10e-9:
-        
-        N_edges_x = 64 # Number of subvolumes making up and edge of the simulation space N x N x N
-        N_edges_y = 64
-        N_edges_z = 128
-    
+    lattice_spacing = sim_properties['lattice_spacing']
+
+    N_edges_x, N_edges_y, N_edges_z = cfg.lattice_edges
+
     N_edges = [N_edges_x,N_edges_y,N_edges_z]
 
-    sim = RDMESim("JCVI-syn3A",
+    sim = RDMESim(cfg.name,
                   filename,
                   [N_edges_x,N_edges_y,N_edges_z],
                   lattice_spacing,
@@ -364,7 +361,7 @@ def initDiffusionRestart(sim, sim_properties):
     sim.transitionRate(RNApol, sim.region('DNA'), sim.region('outer_cytoplasm'), diffRNApol)
     
     #### Protein Diffusion ####
-    protein_ic = pd.read_excel(sim_properties['head_directory'] + 'input_data/initial_concentrations.xlsx', sheet_name='Comparative Proteomics')
+    protein_ic = pd.read_excel(cellconfig.get().data_file('proteomics'), sheet_name='Comparative Proteomics')
     
     for row, protein in protein_ic.iterrows():
         
@@ -399,13 +396,13 @@ def initDiffusionRestart(sim, sim_properties):
                 Diff.proteinDiffusionCyto(sim, proteinID)
             
     #### mRNA Diffusion ####        
-    mRNA_ic = pd.read_excel(sim_properties['head_directory'] + 'input_data/kinetic_params.xlsx',sheet_name='Diffusion Coefficient')
+    mRNA_ic = pd.read_excel(cellconfig.get().data_file('kinetic_params'), sheet_name='Diffusion Coefficient')
     
     for row, mRNA in mRNA_ic.iterrows():
         
         locusTag = mRNA['Locus Tag']
         
-        if locusTag.startswith('JCVI'):
+        if locusTag.startswith(cellconfig.get().locus_prefix):
             
             locusNum = locusTag.split('_')[1]
             

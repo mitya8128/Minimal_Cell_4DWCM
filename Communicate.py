@@ -23,6 +23,7 @@ from scipy.optimize import fsolve
 from scipy.optimize import least_squares
 
 import MC_CME as MCCME
+import cellconfig
 
 #########################################################################################
 def updateCountsRDME(RDMEsim, sim_properties, lattice):
@@ -947,7 +948,10 @@ def updateSA(sim_properties):
     
     genome = sim_properties['genome']
     
-    avgProtSA = 28 #24.75 # nm^2, average protein surface area to produce expected 47% coverage for 9.6K membrane proteins
+    cfg = cellconfig.get()
+
+    # nm^2 per membrane protein; 28 used to sit right here
+    avgProtSA = cfg.get('membrane.protein_area_nm2')
     
 #     lipidSizes = {
 #     'M_clpn_c':0.4,
@@ -962,17 +966,7 @@ def updateSA(sim_properties):
 #     'M_cdpdag_c':0.5,
 #     }
     
-    lipidSizes = {
-    'M_clpn_c':0.4,
-    'M_chsterol_c':0.35, 
-    'M_sm_c':0.45,
-    'M_pc_c':0.55,
-    'M_pg_c':0.6,
-    'M_galfur12dgr_c':0.6,
-    'M_12dgr_c':0.5, 
-    'M_pa_c':0.5,
-    'M_cdpdag_c':0.5,
-    }
+    lipidSizes = cfg.lipid_areas_nm2
     
     lipidSA = 0
     
@@ -980,11 +974,11 @@ def updateSA(sim_properties):
         
         lipidSA = lipidSA + sim_properties['counts'][lipid]*size
         
-    lipidSA = int(lipidSA*0.513)
+    lipidSA = int(lipidSA*cfg.get('membrane.lipid_packing'))
     
     sim_properties['counts']['SA_lipid'] = lipidSA
     
-    memProtList = ['JCVISYN3A_0005','JCVISYN3A_0008', 'JCVISYN3A_0009', 'JCVISYN3A_0010', 'JCVISYN3A_0011', 'JCVISYN3A_0030', 'JCVISYN3A_0034', 'JCVISYN3A_0060','JCVISYN3A_0095', 'JCVISYN3A_0113','JCVISYN3A_0114','JCVISYN3A_0116','JCVISYN3A_0117','JCVISYN3A_0132', 'JCVISYN3A_0143','JCVISYN3A_0146','JCVISYN3A_0164','JCVISYN3A_0165', 'JCVISYN3A_0166', 'JCVISYN3A_0167', 'JCVISYN3A_0168', 'JCVISYN3A_0169', 'JCVISYN3A_0195', 'JCVISYN3A_0196', 'JCVISYN3A_0197','JCVISYN3A_0235','JCVISYN3A_0239','JCVISYN3A_0248','JCVISYN3A_0249','JCVISYN3A_0296','JCVISYN3A_0304','JCVISYN3A_0314','JCVISYN3A_0317','JCVISYN3A_0326','JCVISYN3A_0332','JCVISYN3A_0338','JCVISYN3A_0345', 'JCVISYN3A_0346','JCVISYN3A_0371','JCVISYN3A_0372','JCVISYN3A_0379','JCVISYN3A_0388','JCVISYN3A_0398','JCVISYN3A_0399','JCVISYN3A_0411','JCVISYN3A_0425', 'JCVISYN3A_0426', 'JCVISYN3A_0427', 'JCVISYN3A_0428','JCVISYN3A_0439','JCVISYN3A_0440','JCVISYN3A_0478','JCVISYN3A_0481','JCVISYN3A_0505','JCVISYN3A_0516','JCVISYN3A_0601','JCVISYN3A_0639', 'JCVISYN3A_0641', 'JCVISYN3A_0642', 'JCVISYN3A_0643', 'JCVISYN3A_0652', 'JCVISYN3A_0685', 'JCVISYN3A_0686', 'JCVISYN3A_0691','JCVISYN3A_0696', 'JCVISYN3A_0706', 'JCVISYN3A_0707', 'JCVISYN3A_0708', 'JCVISYN3A_0774', 'JCVISYN3A_0777','JCVISYN3A_0778','JCVISYN3A_0779', 'JCVISYN3A_0787', 'JCVISYN3A_0789', 'JCVISYN3A_0790', 'JCVISYN3A_0791', 'JCVISYN3A_0792','JCVISYN3A_0795', 'JCVISYN3A_0797', 'JCVISYN3A_0822', 'JCVISYN3A_0827', 'JCVISYN3A_0830', 'JCVISYN3A_0835','JCVISYN3A_0836', 'JCVISYN3A_0839', 'JCVISYN3A_0852','JCVISYN3A_0870', 'JCVISYN3A_0872', 'JCVISYN3A_0876', 'JCVISYN3A_0878', 'JCVISYN3A_0879', 'JCVISYN3A_0881','JCVISYN3A_0908']
+    memProtList = cfg.membrane_proteins
     
     memPtnCnt = 0
     
@@ -1024,7 +1018,7 @@ def updateSA(sim_properties):
     
     sim_properties['SA'] = int(lipidSA + ptnSA)/1e18
     
-    double_V_radius = round_sig(((3*(((4/3)*np.pi*(2.0e-7)**3)*2))/(4*np.pi))**(1/3), sig=4)
+    double_V_radius = round_sig(((3*(((4/3)*np.pi*(cfg.radius_m)**3)*2))/(4*np.pi))**(1/3), sig=4)
     
 #     double_V_radius = 2.502e-7
     

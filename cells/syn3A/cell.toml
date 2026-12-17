@@ -1,0 +1,147 @@
+# Data and parameters of one cell. Everything listed here used to be hardcoded
+# in the model's .py files. Paths are relative to the directory that holds
+# input_data (sim_properties['head_directory']).
+
+[cell]
+name = "JCVI-syn3A"
+genome = "input_data/syn3A.gb"
+# NCBI translation table: 4 is mycoplasmas and other Mollicutes.
+genetic_code = 4
+locus_prefix = "JCVISYN3A"
+
+[cell.gene_roles]
+# Genes the code refers to by name. Product names follow GenBank.
+dnaa = "JCVISYN3A_0001"               # Chromosomal replication initiator protein
+replisome = "JCVISYN3A_0609"          # Chromosome replication initiation protein
+secy = "JCVISYN3A_0652"               # Preprotein translocase subunit
+rnase_y = "JCVISYN3A_0359"            # Ribonuclease Y
+rnase_j1 = "JCVISYN3A_0600"           # Ribonuclease J
+rnap_alpha = "JCVISYN3A_0645"         # RNA polymerase subunit alpha
+rnap_beta = "JCVISYN3A_0804"          # RNA polymerase subunit beta
+rnap_beta_prime = "JCVISYN3A_0803"    # RNA polymerase subunit beta'
+smc = "JCVISYN3A_0415"                # Chromosome segregation protein
+# Two ribosomal operons. The order matters: the first gene gives the sequence
+# the diffusion of the assembling subunit is computed from.
+rrna_5s = ["JCVISYN3A_0067", "JCVISYN3A_0532"]
+rrna_23s = ["JCVISYN3A_0068", "JCVISYN3A_0533"]
+rrna_16s = ["JCVISYN3A_0069", "JCVISYN3A_0534"]
+# Ribosomal proteins are recognised by a substring of the GenBank product field.
+ribosomal_protein_product_match = "S ribosomal"
+
+[cell.data]
+proteomics = "input_data/initial_concentrations.xlsx"
+kinetic_params = "input_data/kinetic_params.xlsx"
+metabolism_sbml = "input_data/Syn3A_updated.xml"
+protein_metabolites = "input_data/protein_metabolites.xlsx"
+ribosome_small_subunit = "input_data/oneParamMulder-local_min.json"
+ribosome_large_subunit = "input_data/LargeSubunit.xlsx"
+# Input files of the chromosome Brownian dynamics (btree_chromo/LAMMPS)
+bd_lengths = "input_data/in_BD_lengths_LAMMPS_test.txt"
+loop_params = "input_data/loop_params.txt"
+# Membrane geometry from FreeDTS; {:d} is the realisation number (the -m flag)
+membrane_template = "input_data/membrane/cell{:d}/"
+
+[geometry]
+lattice_spacing_m = 1.0e-8
+lattice_edges = [64, 64, 128]
+radius_m = 2.0e-7
+# Division starts once the volume exceeds twice the initial one.
+division_rule = "volume_doubling"
+
+[schedule]
+timestep_s = 5.0e-5
+hook_steps = 250
+write_steps = 20000
+dna_update_s = 4.0
+cme_update_s = 1.0
+ode_update_s = 1.0
+translation_update_hooks = 8
+save_every_hooks = 80
+rnap_spacing_nt = 400
+
+[membrane]
+# Area of one membrane protein, nm^2.
+protein_area_nm2 = 28
+# Fraction of the membrane area one lipid contributes in one leaflet.
+lipid_packing = 0.513
+# Proteins counted as membrane proteins when the area is computed. The list
+# repeats the one in Communicate.updateSA, tag for tag. The Localization column
+# of the proteomics table gives 105 tags: 27 of them are missing here, and 15 of
+# these are not marked as membrane there. That disagreement is handled separately.
+proteins = [
+  "JCVISYN3A_0005", "JCVISYN3A_0008", "JCVISYN3A_0009", "JCVISYN3A_0010",
+  "JCVISYN3A_0011", "JCVISYN3A_0030", "JCVISYN3A_0034", "JCVISYN3A_0060",
+  "JCVISYN3A_0095", "JCVISYN3A_0113", "JCVISYN3A_0114", "JCVISYN3A_0116",
+  "JCVISYN3A_0117", "JCVISYN3A_0132", "JCVISYN3A_0143", "JCVISYN3A_0146",
+  "JCVISYN3A_0164", "JCVISYN3A_0165", "JCVISYN3A_0166", "JCVISYN3A_0167",
+  "JCVISYN3A_0168", "JCVISYN3A_0169", "JCVISYN3A_0195", "JCVISYN3A_0196",
+  "JCVISYN3A_0197", "JCVISYN3A_0235", "JCVISYN3A_0239", "JCVISYN3A_0248",
+  "JCVISYN3A_0249", "JCVISYN3A_0296", "JCVISYN3A_0304", "JCVISYN3A_0314",
+  "JCVISYN3A_0317", "JCVISYN3A_0326", "JCVISYN3A_0332", "JCVISYN3A_0338",
+  "JCVISYN3A_0345", "JCVISYN3A_0346", "JCVISYN3A_0371", "JCVISYN3A_0372",
+  "JCVISYN3A_0379", "JCVISYN3A_0388", "JCVISYN3A_0398", "JCVISYN3A_0399",
+  "JCVISYN3A_0411", "JCVISYN3A_0425", "JCVISYN3A_0426", "JCVISYN3A_0427",
+  "JCVISYN3A_0428", "JCVISYN3A_0439", "JCVISYN3A_0440", "JCVISYN3A_0478",
+  "JCVISYN3A_0481", "JCVISYN3A_0505", "JCVISYN3A_0516", "JCVISYN3A_0601",
+  "JCVISYN3A_0639", "JCVISYN3A_0641", "JCVISYN3A_0642", "JCVISYN3A_0643",
+  "JCVISYN3A_0652", "JCVISYN3A_0685", "JCVISYN3A_0686", "JCVISYN3A_0691",
+  "JCVISYN3A_0696", "JCVISYN3A_0706", "JCVISYN3A_0707", "JCVISYN3A_0708",
+  "JCVISYN3A_0774", "JCVISYN3A_0777", "JCVISYN3A_0778", "JCVISYN3A_0779",
+  "JCVISYN3A_0787", "JCVISYN3A_0789", "JCVISYN3A_0790", "JCVISYN3A_0791",
+  "JCVISYN3A_0792", "JCVISYN3A_0795", "JCVISYN3A_0797", "JCVISYN3A_0822",
+  "JCVISYN3A_0827", "JCVISYN3A_0830", "JCVISYN3A_0835", "JCVISYN3A_0836",
+  "JCVISYN3A_0839", "JCVISYN3A_0852", "JCVISYN3A_0870", "JCVISYN3A_0872",
+  "JCVISYN3A_0876", "JCVISYN3A_0878", "JCVISYN3A_0879", "JCVISYN3A_0881",
+  "JCVISYN3A_0908"
+]
+
+[membrane.lipid_areas_nm2]
+M_clpn_c = 0.4
+M_chsterol_c = 0.35
+M_sm_c = 0.45
+M_pc_c = 0.55
+M_pg_c = 0.6
+M_galfur12dgr_c = 0.6
+M_12dgr_c = 0.5
+M_pa_c = 0.5
+M_cdpdag_c = 0.5
+
+# Kinetics of genetic information processing (transcription, translation,
+# replication, degradation). These numbers used to be module constants in
+# GIP_rates.py. Some of them were taken for syn3A from work on E. coli, so for
+# another cell they have to be revisited; hence they live here, not in the code.
+[kinetics]
+avogadro = 6.022e23
+
+# Transcription
+rnap_kcat_nt_s = 20.0
+rnap_kcat_cap_nt_s = 85.0
+rnap_kd_mM = 0.1
+rrna_kcat_nt_s = 85.0
+rnap_count = 187
+promoter_strength_reference = 180.0
+
+# Replication
+dna_pol_kd_mM = 0.01
+
+# Translation
+ribosome_kcat_s = 12.0
+ribosome_kd_mM = 0.001
+ribosome_count = 500
+charged_trna_count = 200
+
+# Degradation
+mrna_degradation_rate_s = 0.00289
+protein_degradation_rate_s = 7.7e-06
+degradosome_kcat_s = 11.0
+degradosome_count = 2400
+reference_cell_volume_L = 1e-15
+
+default_protein_count = 1
+
+# NTP concentrations, mM
+[kinetics.ntp_mM]
+A = 4.0
+U = 3.0
+G = 2.0
+C = 1.0

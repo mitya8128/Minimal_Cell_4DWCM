@@ -14,6 +14,8 @@ from collections import defaultdict, OrderedDict
 import pandas as pd
 import numpy as np
 
+import cellconfig
+
 #################################################################################################
 
 # FIX PART TO MM#
@@ -44,7 +46,7 @@ def TranscriptionRate(sim_properties, locusTag, rnasequence):
         
     proxyPromoterStrength = sim_properties['promoters'][locusTag]
     
-    kcat_mod = min(rnaPolKcat*(proxyPromoterStrength/180),85)
+    kcat_mod = min(rnaPolKcat*(proxyPromoterStrength/promoterStrengthRef),rnaPolKcatCap)
 
     kcat_mod = max(10,kcat_mod)
 
@@ -94,7 +96,8 @@ def RNAP_binding(sim, sim_properties, locusTag):
     
     proxyPromoterStrength = sim_properties['promoters'][locusTag]
     
-    binding_rate = 10*(180/765)*(proxyPromoterStrength/180)*Ecoli_V*avgdr/11400/60
+    # 10, 765 and 11400 calibrate this formula to E. coli data; not cell parameters
+    binding_rate = 10*(180/765)*(proxyPromoterStrength/promoterStrengthRef)*Ecoli_V*avgdr/11400/60
     #4
     
     return binding_rate
@@ -278,55 +281,85 @@ def ReplicationRate(sim_properties, dnasequence):
 baseMap = OrderedDict({ "A":"M_atp_c", "U":"M_utp_c", "G":"M_gtp_c", "C":"M_ctp_c" })
 # baseMapToMonoP = OrderedDict({ "A":"M_amp_c", "U":"M_ump_c", "G":"M_gmp_c", "C":"M_cmp_c" })
 
-dnaPolKd = 0.01 #mM
+# The kinetic constants come from the cell config: the [kinetics] section and
+# the radius from [geometry]. The names are unchanged, so the formulas above read
+# exactly as before. Values are assigned at import (syn3A by default) and again
+# on every cellconfig.activate(), that is whenever another cell is selected.
+def _apply_config(cfg):
+    global dnaPolKd, rnaPolKcat, rnaPolKd, rnaPolKcatCap, rrnaPolKcat
+    global krnadeg, rnaDegRate, ptnDegRate
+    global ATPconc, UTPconc, CTPconc, GTPconc, baseMap
+    global r_cell, CytoVolume, cellVolume, avgdr, Avognum, NaV, subvolume_vol
+    global countToMiliMol, RnaPconc, Ecoli_V, degrad_bind_rate
+    global riboKcat, riboKd, ribosomeConc, ctRNAconc
+    global promoterStrengthRef, defaultPtnCount
 
-# Global parameters for transcription
-rnaPolKcat = 20 # nt/s
-rnaPolK0 = 1e-4 #mM
-rnaPolKd = 0.1 #mM
+    dnaPolKd = cfg.kinetics("dna_pol_kd_mM") #mM
 
-rrnaPolKcat = 85 # nt/s
+    # Global parameters for transcription
+    rnaPolKcat = cfg.kinetics("rnap_kcat_nt_s") # nt/s
+    rnaPolKd = cfg.kinetics("rnap_kd_mM") #mM
+    rnaPolKcatCap = cfg.kinetics("rnap_kcat_cap_nt_s") # nt/s, the kcat cap
 
-krnadeg = 0.00578/2 # 1/s
-# rna_deg_rate = sim.rateConst('RNAdeg', krnadeg, 2)
+    rrnaPolKcat = cfg.kinetics("rrna_kcat_nt_s") # nt/s
 
-ptnDegRate = 7.70e-06 # 1/s
+    krnadeg = cfg.kinetics("mrna_degradation_rate_s") # 1/s
+    ptnDegRate = cfg.kinetics("protein_degradation_rate_s") # 1/s
 
-ATPconc = 4 #mM
-UTPconc = 3 #mM
-CTPconc = 1 #mM
-GTPconc = 2 #mM
+    ntp = cfg.ntp_mM
+    ATPconc = ntp["A"] #mM
+    UTPconc = ntp["U"] #mM
+    CTPconc = ntp["C"] #mM
+    GTPconc = ntp["G"] #mM
 
-# Cell radius (meters):
-# r_cell = 2.5*(10**-7)
-r_cell = 2.0*(10**-7) # m
+    # Cell radius (meters):
+    r_cell = cfg.radius_m # m
 
-CytoVolume = (4*np.pi/3)*1000*r_cell**3 # L
-cellVolume = CytoVolume
+    CytoVolume = (4*np.pi/3)*1000*r_cell**3 # L
+    cellVolume = CytoVolume
 
-subvolume_vol = 1000*(8e-9)**3 # L
+    # Avogadro:
+    avgdr   = cfg.kinetics("avogadro") # molec/mol
+    Avognum = avgdr
 
-# print(cellVolume)
+    countToMiliMol = 1000/(avgdr*cellVolume)
 
-# Avogadro:
-avgdr   = 6.022e23 # molec/mol
-Avognum = avgdr
+    RnaPconc = cfg.kinetics("rnap_count")*countToMiliMol # mM
 
-NaV = Avognum * subvolume_vol
+    # Global parameter for degradation of mRNAs
+    rnaDegRate = krnadeg # 1/s
 
-countToMiliMol = 1000/(avgdr*cellVolume)
+    Ecoli_V = cfg.kinetics("reference_cell_volume_L") #L
+    degrad_bind_rate = (cfg.kinetics("degradosome_kcat_s")*avgdr*Ecoli_V
+                        /60/cfg.kinetics("degradosome_count")) #1/M/s 7800
 
-RnaPconc = 187*countToMiliMol # mM
+    # Create a map for rna sequence to NTP concentration.
+    baseMap = OrderedDict({ "A":ATPconc, "U":UTPconc, "G":GTPconc, "C":CTPconc })
 
-# Global parameter for degradation of mRNAs
-rnaDegRate = 0.00578/2 # 1/s
+    # Global parameters for translation
+    riboKcat = cfg.kinetics("ribosome_kcat_s") # 1/s
+    riboKd = cfg.kinetics("ribosome_kd_mM") # mM
 
-# degrad_bind_rate = 11/60/countToMiliMol*1000 #1/M/s
-Ecoli_V = 1e-15 #L
-degrad_bind_rate = 11*avgdr*Ecoli_V/60/2400 #1/M/s 7800
+    ribosomeConc = cfg.kinetics("ribosome_count")*countToMiliMol # mM
 
-# Create a map for rna sequence to NTP concentration.
-baseMap = OrderedDict({ "A":ATPconc, "U":UTPconc, "G":GTPconc, "C":CTPconc })
+    # Concentration of charged tRNA
+    ctRNAconc = cfg.kinetics("charged_trna_count")*countToMiliMol # mM
+
+    # The promoter strength the proteomics is normalised to
+    promoterStrengthRef = cfg.kinetics("promoter_strength_reference")
+
+    defaultPtnCount = cfg.kinetics("default_protein_count")
+
+    # Below are quantities that take no part in the calculations; kept so as
+    # not to change behaviour: rnaPolK0, riboK0, subvolume_vol, NaV.
+    subvolume_vol = 1000*(8e-9)**3 # L
+    NaV = Avognum * subvolume_vol
+
+
+cellconfig.on_activate(_apply_config)
+
+rnaPolK0 = 1e-4 #mM - unused
+riboK0 = 4*25e-6 # mM - unused
 
 # Create Dictionaries to map tRNAs to associated aa abbreviations in protein sequences.
 aaMap = OrderedDict({"A":"M_ala__L_c", "R":"M_arg__L_c", 
@@ -346,19 +379,7 @@ aaTRNAFreeMap = OrderedDict({"A":"M_trnaala_c", "R":"M_trnaarg_c",
     "P":"M_trnapro_c", "S":"M_trnaser_c", "T":"M_trnathr_c", "W":"M_trnatrp_c", "Y":"M_trnatyr_c", "V":"M_trnaval_c"})
 
 
-defaultPtnCount = 1
-
-# Global parameters for translation
-riboKcat = 12 # 1/s
-riboK0 = 4*25e-6 # mM
-riboKd = 0.001 # mM
-
 # ribo_init = 30*Ecoli_V*avgdr/60/6800
-
-ribosomeConc = 500*countToMiliMol # mM
-
-# Concentration of charged tRNA
-ctRNAconc = 200*countToMiliMol # mM
 
 
 #########################################################################################

@@ -18,6 +18,8 @@ ap.add_argument("-m", "--membrane", type=int, default=1)
 
 ap.add_argument("-wd", "--workingDirectory", default=None)
 
+ap.add_argument("-cfg", "--config", default=None) # cell file, cells/syn3A/cell.toml by default
+
 ap.add_argument("-mh", "--maximumHours", type=float, default=None)
 
 args = ap.parse_args()
@@ -25,8 +27,8 @@ args = ap.parse_args()
 
 
 #########################################################################################
-hook_step = int(250) #steps
-write_step = int(20000) #steps
+hook_step = None # taken from the cell configuration below
+write_step = None
 totalTime = args.simTime #s
 workingDirectoryName = args.outputDir
 #########################################################################################
@@ -47,6 +49,8 @@ from lm import IntMpdRdmeSolver
 import RegionsAndComplexes as InitGeom
 
 import Restart_MC_RDME_initialization as MCRDME
+
+import cellconfig
 
 import ImportInitialConditions as IC
 
@@ -75,7 +79,7 @@ sim_properties_file = workingDirectory + 'sim_properties.pkl'
 
 # sim_properties['dna_software_directory'] = str(args.dnaSoftwareDirectory)
 
-# sim_properties['membrane_directory'] =sim_properties['head_directory'] + 'input_data/membrane/cell{:d}/'.format(args.membrane)
+# sim_properties['membrane_directory'] = cellconfig.get().path_to('cell.data.membrane_template').format(args.membrane)
     
 # sim_properties['division_started'] = False
 
@@ -105,7 +109,7 @@ sim_properties_file = workingDirectory + 'sim_properties.pkl'
 
 
 #########################################################################################
-sim, sim_properties = MCRDME.initSimRestart(sim_properties_file, workingDirectoryName, headDirectory, totalTime=totalTime)
+sim, sim_properties = MCRDME.initSimRestart(sim_properties_file, workingDirectoryName, headDirectory, totalTime=totalTime, configFile=args.config)
 
 restart_time = int(round(sim_properties['time']))
 backup_sim_properties = workingDirectory + 'sim_properties_{:d}.pkl'.format(restart_time)
@@ -113,7 +117,7 @@ os.system("cp %s %s"% (sim_properties_file, backup_sim_properties))
 
 sim_properties['dna_software_directory'] = str(args.dnaSoftwareDirectory)
 
-sim_properties['membrane_directory'] =sim_properties['head_directory'] + 'input_data/membrane/cell{:d}/'.format(args.membrane)
+sim_properties['membrane_directory'] = cellconfig.get().path_to('cell.data.membrane_template').format(args.membrane)
     
 region_dict, ribo_site_dict = MCRDME.buildRegionsRestart(sim, sim_properties)
     

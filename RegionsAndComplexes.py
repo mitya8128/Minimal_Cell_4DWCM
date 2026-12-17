@@ -16,6 +16,7 @@ from collections import defaultdict, OrderedDict
 
 from Bio import SeqIO
 from Bio.Seq import Seq
+import cellconfig
 
 
 #########################################################################################
@@ -62,7 +63,7 @@ def buildRegions(sim, sim_properties):
 
 #     for index, region in index_to_name:
 
-    genomeFile3A = sim_properties['head_directory'] + 'input_data/syn3A.gb'
+    genomeFile3A = cellconfig.get().path_to('cell.genome')
     genome3A = next(SeqIO.parse(genomeFile3A, "gb"))
 #     genome = mapDNA(genome3A)
     
@@ -303,7 +304,8 @@ def mapDNA(genome):
 
                 DNAmap[locusTag]['RNAsequence'] = str(feature.location.extract(genome.seq).transcribe())
 
-                DNAmap[locusTag]['AAsequence'] = str(feature.location.extract(genome.seq).transcribe().translate(table=4))
+                DNAmap[locusTag]['AAsequence'] = str(feature.location.extract(genome.seq).transcribe().translate(
+                    table=cellconfig.get().genetic_code))
                 
                 DNAmap[locusTag]['GeneName'] = str(feature.qualifiers['product'][0])
             
@@ -402,7 +404,7 @@ def createRibosomalProteinMap(genome):
         
         if('protein_id' in feature.qualifiers.keys()):
             
-            if 'S ribosomal' in feature.qualifiers['product'][0]:
+            if cellconfig.get().role('ribosomal_protein_product_match') in feature.qualifiers['product'][0]:
                 
                 locusTag = feature.qualifiers['locus_tag'][0]
                 

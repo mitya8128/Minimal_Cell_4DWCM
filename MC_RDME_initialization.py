@@ -29,10 +29,11 @@ import Diffusion as Diff
 import ImportInitialConditions as IC
 
 import Rxns_RDME
+import cellconfig
 
 
 #########################################################################################
-def initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirectory):
+def initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirectory, configFile=None):
     """
     Inputs:
     
@@ -72,21 +73,16 @@ def initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirector
 
     filename = simFolder + 'MinCell.lm'
 
-    lattice_spacing = 10e-9
-    sim_properties['lattice_spacing'] = lattice_spacing
-    
-    if lattice_spacing == 8e-9:
+    # The cell and all its parameters come from the configuration file.
+    cfg = cellconfig.activate(configFile, headDirectory)
+    sim_properties['config'] = cfg
+    sim_properties['config_file'] = cfg.path
 
-        N_edges_x = 96 # Number of subvolumes making up and edge of the simulation space N x N x N
-        N_edges_y = 96
-        N_edges_z = 128
-    
-    elif lattice_spacing == 10e-9:
-        
-        N_edges_x = 64 # Number of subvolumes making up and edge of the simulation space N x N x N
-        N_edges_y = 64
-        N_edges_z = 128
-    
+    lattice_spacing = cfg.lattice_spacing_m
+    sim_properties['lattice_spacing'] = lattice_spacing
+
+    N_edges_x, N_edges_y, N_edges_z = cfg.lattice_edges
+
     N_edges = [N_edges_x,N_edges_y,N_edges_z]
     
     sim_properties['lattice_edges'] = N_edges
@@ -99,14 +95,14 @@ def initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirector
     
     sim_properties['lattice_center'] = N_2
     
-    sim = RDMESim("JCVI-syn3A",
+    sim = RDMESim(cfg.name,
                   filename,
                   [N_edges_x,N_edges_y,N_edges_z],
                   lattice_spacing,
                   "extracellular",
                   latticeType='Int')
 
-    radius_nm = 2.00e-7
+    radius_nm = cfg.radius_m
     cyto_radius = int(round(radius_nm/sim.latticeSpacing)) #m converted to lattice sites (8 nm lattice spacing)
     print(cyto_radius)
     
@@ -126,7 +122,7 @@ def initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirector
 
     sim_center = [N_2_x,N_2_y,N_2_z]
     
-    sim_timestep = 50e-6
+    sim_timestep = cfg.schedule('timestep_s')
 
     sim.timestep = sim_timestep
     sim.simulationTime=totalTime
@@ -146,7 +142,7 @@ def initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirector
     
     sim_properties['rep_started'] = False
     
-    sim_properties['rnap_spacing'] = int(400)
+    sim_properties['rnap_spacing'] = int(cfg.schedule('rnap_spacing_nt'))
     
     sim_properties['secy_states'] = {}
 #     sim_properties['cost_tracker'] = {}

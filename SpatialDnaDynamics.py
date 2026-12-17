@@ -23,6 +23,7 @@ from LatticeFunctions import *
 import GIP_rates as GIP
 
 import FreeDTS_functions as fdf
+import cellconfig
 
 
 #########################################################################################
@@ -577,7 +578,7 @@ def writeChromosomeInputFile(time, sim_properties, updateRegions):
     
     processor_number = 8 #25
     
-    loop_number = int(sim_properties['counts']['P_0415']/2)
+    loop_number = int(sim_properties['counts']['P_' + cellconfig.get().role_locus('smc')]/2)
     
     DirectivesFname = workDir + 'chromosome_operations_{:d}.inp'.format(timestep)
     
@@ -615,7 +616,7 @@ def writeChromosomeInputFile(time, sim_properties, updateRegions):
             f.write('input_state:' + workDir + 'rep_state_{:d}.txt\n'.format(sim_properties['last_DNA_step']))
 
 #         f.write('load_BD_lengths:' + headDir + 'btree_chromo/test_case/in_BD_lengths_LAMMPS_test.txt\n')
-        f.write('load_BD_lengths:' + sim_properties['head_directory'] + 'input_data/in_BD_lengths_LAMMPS_test.txt\n')
+        f.write('load_BD_lengths:' + cellconfig.get().data_file('bd_lengths') + '\n')
         
         f.write('load_mono_coords:' + PrevDnaBinFname + ',row\n')
         
@@ -658,7 +659,7 @@ def writeChromosomeInputFile(time, sim_properties, updateRegions):
         
 #         f.write('simulator_load_loop_params:'+ headDir + 'btree_chromo/test_case/loop_params.txt\n')
 #         f.write('simulator_load_loop_params:'+ headDir + 'loop_params.txt\n')
-        f.write('simulator_load_loop_params:'+ sim_properties['head_directory'] + 'input_data/loop_params.txt\n')
+        f.write('simulator_load_loop_params:'+ cellconfig.get().data_file('loop_params') + '\n')
         
 #         f.write('switch_Ori_bdry_attraction:T\n')
 #         f.write('switch_Ori_pair_repulsion:T\n')
@@ -897,7 +898,7 @@ def getReplicatedSegments(sim_properties):
     Description:
     """
     
-    genomeFile3A = sim_properties['head_directory'] + 'input_data/syn3A.gb'
+    genomeFile3A = cellconfig.get().path_to('cell.genome')
     genome3A = next(SeqIO.parse(genomeFile3A, "gb"))
     
     genome = sim_properties['genome']
@@ -1023,7 +1024,7 @@ def writeDivisionChromosomeInputFile(time, sim_properties):
     
     processor_number = 8 #25
     
-    loop_number = int(sim_properties['counts']['P_0415']/2)
+    loop_number = int(sim_properties['counts']['P_' + cellconfig.get().role_locus('smc')]/2)
     
     DirectivesFname = workDir + 'chromosome_operations_{:d}.inp'.format(timestep)
     
@@ -1057,7 +1058,7 @@ def writeDivisionChromosomeInputFile(time, sim_properties):
         else:
             f.write('input_state:' + workDir + 'rep_state_{:d}.txt\n'.format(sim_properties['last_DNA_step']))
 
-        f.write('load_BD_lengths:' + sim_properties['head_directory'] + 'input_data/in_BD_lengths_LAMMPS_test.txt\n')
+        f.write('load_BD_lengths:' + cellconfig.get().data_file('bd_lengths') + '\n')
         
         f.write('load_mono_coords:' + PrevDnaBinFname + ',row\n')
             
@@ -1078,7 +1079,7 @@ def writeDivisionChromosomeInputFile(time, sim_properties):
         f.write('switch_twisting_angles:F\n')
         f.write('switch_ellipsoids:F\n')
         
-        f.write('simulator_load_loop_params:'+ sim_properties['head_directory'] + 'input_data/loop_params.txt\n')
+        f.write('simulator_load_loop_params:'+ cellconfig.get().data_file('loop_params') + '\n')
             
         f.write('dump_topology:'+ workDir +'chromo_topo_{:d}.dat,1\n'.format(timestep))
 
@@ -1544,7 +1545,7 @@ def writePartitioningChromosomeInputFile(sim_properties, chromoID, PrevDnaBinFna
         f.write('new_chromo:54338\n')
 #         f.write('input_state:' + workDir + 'rep_state.txt\n')
 
-        f.write('load_BD_lengths:' + sim_properties['head_directory'] + 'input_data/in_BD_lengths_LAMMPS_test.txt\n')
+        f.write('load_BD_lengths:' + cellconfig.get().data_file('bd_lengths') + '\n')
     
         f.write('load_mono_coords:' + PrevDnaBinFname + ',row\n')
 
@@ -1560,7 +1561,7 @@ def writePartitioningChromosomeInputFile(sim_properties, chromoID, PrevDnaBinFna
 #         f.write('simulator_load_loop_params:'+ headDir + 'btree_chromo/test_case/loop_params.txt\n')
 #         f.write('simulator_load_loop_params:'+ headDir + 'loop_params.txt\n')
 #         f.write('simulator_load_loop_params:/home/zane/Models/brgdna/division_testing/loop_params.txt\n')
-        f.write('simulator_load_loop_params:'+ sim_properties['head_directory'] + 'input_data/loop_params.txt\n')
+        f.write('simulator_load_loop_params:'+ cellconfig.get().data_file('loop_params') + '\n')
 
 #         f.write('switch_Ori_bdry_attraction:T\n')
 #         f.write('switch_Ori_pair_repulsion:T\n')

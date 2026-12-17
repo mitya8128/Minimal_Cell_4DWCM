@@ -19,6 +19,8 @@ ap.add_argument("-m", "--membrane", type=int, default=1)
 
 ap.add_argument("-wd", "--workingDirectory", default=None)
 
+ap.add_argument("-cfg", "--config", default=None) # cell file, cells/syn3A/cell.toml by default
+
 ap.add_argument("-mh", "--maximumHours", type=float, default=None)
 
 args = ap.parse_args()
@@ -26,14 +28,20 @@ args = ap.parse_args()
 
 
 #########################################################################################
-hook_step = int(250) #steps
-write_step = int(20000) #steps
 totalTime = args.simTime #s
 workingDirectoryName = args.outputDir
 if args.workingDirectory is None:
     headDirectory =  os.getcwd() + '/'
 else:
     headDirectory = args.workingDirectory + '/'
+
+import cellconfig
+
+# The cell, its geometry and the schedule come from the configuration file.
+cellConfig = cellconfig.activate(args.config, headDirectory)
+
+hook_step = int(cellConfig.schedule('hook_steps')) #steps
+write_step = int(cellConfig.schedule('write_steps')) #steps
 #########################################################################################
 
 
@@ -62,7 +70,7 @@ import FileSaving as save
 
 
 #########################################################################################
-sim, sim_properties = MCRDME.initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirectory)
+sim, sim_properties = MCRDME.initSim(hook_step, write_step, totalTime, workingDirectoryName, headDirectory, configFile=args.config)
 
 save.saveSimArgs(sim_properties, args)
 
@@ -70,7 +78,7 @@ sim_properties['dna_rng_seed'] = int(args.dnaRngSeed)
 
 sim_properties['dna_software_directory'] = str(args.dnaSoftwareDirectory)
 
-sim_properties['membrane_directory'] =sim_properties['head_directory'] + 'input_data/membrane/cell{:d}/'.format(args.membrane)
+sim_properties['membrane_directory'] = cellconfig.get().path_to('cell.data.membrane_template').format(args.membrane)
     
 sim_properties['division_started'] = False
 

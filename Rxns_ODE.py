@@ -15,13 +15,21 @@ import pandas as pd
 import numpy as np
 
 import libsbml
+import cellconfig
 
 ### Constants
-NA = 6.022e23 # Avogadro's
-r_cell = 200e-9 # 200 nm radius, 400 nm diameter
-V = ((4/3)*np.pi*(r_cell)**3)*(1000) # for a spherical cell
+# These take no part in the calculations (the functions below take the volume
+# from sim_properties), but they used to duplicate the cell radius as a number
+# in the code; now it comes from the config.
+def _apply_config(cfg):
+    global NA, r_cell, V, countToMiliMol
+    NA = cfg.kinetics("avogadro") # Avogadro's
+    r_cell = cfg.radius_m # radius, meters
+    V = ((4/3)*np.pi*(r_cell)**3)*(1000) # for a spherical cell
+    countToMiliMol = 1000/(NA*V)
 
-countToMiliMol = 1000/(NA*V)
+
+cellconfig.on_activate(_apply_config)
 
 #########################################################################################
 def initModel(sim_properties):
@@ -164,7 +172,7 @@ def defineRandomBindingRxns(model, sim_properties):
     Description:
     """
     
-    params_file = sim_properties['head_directory'] + 'input_data/kinetic_params.xlsx'
+    params_file = cellconfig.get().data_file('kinetic_params')
     
     central_params = pd.read_excel(params_file, sheet_name='Central')
     nucleotide_params = pd.read_excel(params_file, sheet_name='Nucleotide')
@@ -180,7 +188,7 @@ def defineRandomBindingRxns(model, sim_properties):
         if item['Reaction Name'] not in reaction_list:
             reaction_list.append(item['Reaction Name'])
             
-    sbmlFile = sim_properties['head_directory'] + "input_data/Syn3A_updated.xml"
+    sbmlFile = cellconfig.get().data_file('metabolism_sbml')
 
     docSBML = libsbml.readSBMLFromFile(sbmlFile)
     modelSBML = docSBML.getModel()
@@ -333,7 +341,7 @@ def defineOtherRandomBindingReactions(model, sim_properties):
     Description:
     """
     
-    params_file = sim_properties['head_directory'] + 'input_data/kinetic_params.xlsx'
+    params_file = cellconfig.get().data_file('kinetic_params')
     
     RXNS_params = pd.read_excel(params_file, sheet_name='Other-Random-Binding')
     
@@ -490,7 +498,7 @@ def defineNonRandomBindingRxns(model, sim_properties):
     Description:
     """
     
-    params_file = sim_properties['head_directory'] + 'input_data/kinetic_params.xlsx'
+    params_file = cellconfig.get().data_file('kinetic_params')
     
     RXNS_params = pd.read_excel(params_file, sheet_name='Non-Random-Binding Reactions')
     
@@ -592,7 +600,7 @@ def addProteinMetabolites(model, sim_properties):
     Description:
     """
     
-    data_file = sim_properties['head_directory'] + 'input_data/protein_metabolites.xlsx'
+    data_file = cellconfig.get().data_file('protein_metabolites')
     
     ptnMets = pd.read_excel(data_file, sheet_name='protein metabolites')
     
