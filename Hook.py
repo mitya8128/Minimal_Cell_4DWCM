@@ -70,10 +70,16 @@ class MyOwnSolver:
         cfg = sim_properties.get('config') or cellconfig.get()
         self.cfg = cfg
 
-        # Exchange periods between solvers: these used to be numbers here.
-        self.dna_update_s = cfg.schedule('dna_update_s')
-        self.cme_update_s = cfg.schedule('cme_update_s')
-        self.ode_update_s = cfg.schedule('ode_update_s')
+        # Exchange periods and formalisms come from the process registry.
+        # A process with method = "off" is skipped entirely.
+        self.dna_update_s = cfg.process('chromosome', 'update_s')
+        self.cme_update_s = cfg.process('global_cme', 'update_s')
+        self.ode_update_s = cfg.process('metabolism', 'update_s')
+
+        self.dna_on = cfg.enabled('chromosome')
+        self.cme_on = cfg.enabled('global_cme')
+        self.ode_on = cfg.enabled('metabolism')
+        self.translation_on = cfg.enabled('translation')
         self.save_every_hooks = cfg.schedule('save_every_hooks')
 
         self.next_growth_time = 1.0
@@ -84,7 +90,7 @@ class MyOwnSolver:
         
         self.next_metabolism_time = self.ode_update_s
         
-        self.translation_update_step = cfg.schedule('translation_update_hooks')
+        self.translation_update_step = cfg.process('translation', 'update_hooks')
         self.ribo_step = 0
         
         self.endLastHook = TIME.time()
@@ -135,6 +141,12 @@ class MyOwnSolver:
     def hookSimulation(self, t, lattice):
         
         time = t
+
+        # If metabolism is switched off (processes.metabolism.method = "off"),
+        # saving gets counts only: this run has no fluxes.
+        odeResults = None
+        model = None
+        solver = None
         
         print('Current biological time: ', time)
         
@@ -175,7 +187,7 @@ class MyOwnSolver:
             
             ##### Update Chromosome Configuration and Cell Architecture #####
 
-            if (time >= self.next_DNA_time):
+            if self.dna_on and (time >= self.next_DNA_time):
                 
                 print("Updating SA and Volume")
                 
@@ -268,7 +280,7 @@ class MyOwnSolver:
 
             ##### Cell-wide (Global) CME for Well-Stirred Stochastic Reactions #####
 
-            if (time >= self.next_gCME_time):
+            if self.cme_on and (time >= self.next_gCME_time):
                 
                 cmestart = TIME.time()
 
@@ -295,7 +307,7 @@ class MyOwnSolver:
 
             ##### ODE Integrator for Metabolism #####
 
-            if (time >= self.next_metabolism_time):
+            if self.ode_on and (time >= self.next_metabolism_time):
 
                 odestart = TIME.time()
 

@@ -190,7 +190,13 @@ def saveODEfluxes(time, sim_properties, odeResults, model, solver):
 
 #########################################################################################
 def _fluxIDs(model):
-    """Flux column names, in the same order as before."""
+    """Flux column names, in the same order as before.
+
+    An empty list if metabolism is switched off: then only counts are written.
+    """
+    if model is None:
+        return []
+
     return ['F_' + rxn.getID() for rxn in model.getRxnList()]
 
 
@@ -277,13 +283,16 @@ def saveCountsAndFluxes(time, sim_properties, odeResults, model, solver):
                 fh.write(','.join(['Time'] + list(particleDF['Time'])
                                   + _fluxIDs(model)) + '\n')
 
-            resStart = odeResults[0,:]
-
-            currentFluxes = solver.calcFlux(0, resStart)
-
             startRow = list(particleDF[particleDF.columns[1]])
-            for indx,rxn in enumerate(model.getRxnList()):
-                startRow.append( (round_sig(currentFluxes[indx], sig=3)) )
+
+            if model is not None:
+
+                resStart = odeResults[0,:]
+
+                currentFluxes = solver.calcFlux(0, resStart)
+
+                for indx,rxn in enumerate(model.getRxnList()):
+                    startRow.append( (round_sig(currentFluxes[indx], sig=3)) )
 
             _appendRow(simFolder, 0.0, startRow)
 
@@ -293,18 +302,20 @@ def saveCountsAndFluxes(time, sim_properties, odeResults, model, solver):
 
             new_results.append(count)
             
-        # Create an array to save the average value of the metabolic fluxes over the second
-        fluxes = np.empty((odeResults.shape[0], len(model.getRxnList())), dtype=float)
-        
-        for i in range(odeResults.shape[0]):
+        if model is not None:
 
-            fluxes[i,:] = solver.calcFlux(0, odeResults[i,:])
+            # Create an array to save the average value of the metabolic fluxes over the second
+            fluxes = np.empty((odeResults.shape[0], len(model.getRxnList())), dtype=float)
 
-        averageFluxes = np.mean(fluxes, axis=0)
+            for i in range(odeResults.shape[0]):
 
-        for indx,rxn in enumerate(model.getRxnList()):
+                fluxes[i,:] = solver.calcFlux(0, odeResults[i,:])
 
-            new_results.append( (round_sig(averageFluxes[indx], sig=3)) )
+            averageFluxes = np.mean(fluxes, axis=0)
+
+            for indx,rxn in enumerate(model.getRxnList()):
+
+                new_results.append( (round_sig(averageFluxes[indx], sig=3)) )
 
         _appendRow(simFolder, np.rint(time), new_results)
 

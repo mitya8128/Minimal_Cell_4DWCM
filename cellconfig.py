@@ -58,10 +58,6 @@ REQUIRED = [
     ("schedule.timestep_s", float),
     ("schedule.hook_steps", int),
     ("schedule.write_steps", int),
-    ("schedule.dna_update_s", float),
-    ("schedule.cme_update_s", float),
-    ("schedule.ode_update_s", float),
-    ("schedule.translation_update_hooks", int),
     ("schedule.wide_counts_every_s", int),
     ("schedule.save_every_hooks", int),
     ("schedule.rnap_spacing_nt", int),
@@ -84,11 +80,74 @@ REQUIRED = [
     ("kinetics.reference_cell_volume_L", float),
     ("kinetics.default_protein_count", int),
     ("kinetics.ntp_mM", dict),
+    ("processes.transcription.method", str),
+    ("processes.translation.method", str),
+    ("processes.translation.update_hooks", int),
+    ("processes.metabolism.method", str),
+    ("processes.metabolism.update_s", float),
+    ("processes.global_cme.method", str),
+    ("processes.global_cme.update_s", float),
+    ("processes.chromosome.method", str),
+    ("processes.chromosome.update_s", float),
+    ("run.mode", str),
     ("membrane.protein_area_nm2", (int, float)),
     ("membrane.lipid_packing", float),
     ("membrane.proteins", list),
     ("membrane.lipid_areas_nm2", dict),
 ]
+
+# Processes and formalisms. For each process this lists what is implemented in
+# this repository and what the rest would need: otherwise the switch in the
+# config promises more than the code can do.
+#
+# The main thing found while reading the code: in the 4DWCM transcription is
+# split into two halves. RNA polymerase binding to the gene is computed in RDME
+# (spatially), elongation in the global CME. So "cme" here is not an alternative
+# to "rdme" but its second half. The well-stirred model of 2022 (repository
+# Minimal_Cell/CME_ODE) writes transcription as one reaction gene -> gene + mRNA
+# with a different rate law: it has a (1 + rnaPolK0/RnaPconc) factor and a kcat
+# cap of 180, neither of which is in GIP_rates (which is why rnaPolK0 is unused
+# there). Porting that mode means porting the rate law too, not just switching
+# the solver.
+PROCESSES = {
+    "transcription": {
+        "rdme+cme": None,
+        "cme": "needs the well-stirred transcription rate law (one reaction "
+               "gene -> gene + mRNA) from Minimal_Cell/CME_ODE",
+        "off": None,
+    },
+    "translation": {
+        "rdme": None,
+        "cme": "needs the well-stirred translation rate law from "
+               "Minimal_Cell/CME_ODE",
+        "off": None,
+    },
+    "metabolism": {
+        "ode": None,
+        "cme": "metabolism as a CME is not implemented",
+        "fba": "there is no FBA flux path in this repository",
+        "off": None,
+    },
+    "global_cme": {
+        "cme": None,
+        "off": None,
+    },
+    "chromosome": {
+        "bd": None,
+        "static": "needs a fixed-chromosome mode: right now the configuration "
+                  "always comes from btree_chromo",
+        "off": None,
+    },
+}
+
+# Run modes. well_stirred and hybrid need an implemented "cme" for
+# transcription and translation, which does not exist yet.
+RUN_MODES = {
+    "4d": None,
+    "well_stirred": "needs well-stirred transcription and translation",
+    "hybrid": "needs well-stirred transcription and translation",
+}
+
 
 # Data files the model reads.
 DATA_FILES = [
@@ -171,6 +230,20 @@ class CellConfig(object):
     def kinetics(self, key):
         return self.get("kinetics." + key)
 
+    def process(self, name, key, default=_MISSING):
+        return self.get("processes.%s.%s" % (name, key), default)
+
+    def method(self, name):
+        """The formalism of a process: 'rdme', 'cme', 'ode', 'bd' or 'off'."""
+        return self.get("processes.%s.method" % name)
+
+    def enabled(self, name):
+        return self.method(name) != "off"
+
+    @property
+    def run_mode(self):
+        return self.get("run.mode")
+
     @property
     def ntp_mM(self):
         return dict(self.get("kinetics.ntp_mM"))
@@ -207,6 +280,25 @@ class CellConfig(object):
             elif not isinstance(value, kind):
                 found.append("key %s: expected %s, got %s"
                              % (key, kind, type(value).__name__))
+
+        for name, methods in sorted(PROCESSES.items()):
+            method = self.get("processes.%s.method" % name, None)
+            if method is None:
+                continue
+            if method not in methods:
+                found.append("processes.%s.method: %r is not one of %s"
+                             % (name, method, sorted(methods)))
+            elif methods[method] is not None:
+                found.append("processes.%s.method = %r does not work yet: %s"
+                             % (name, method, methods[method]))
+
+        mode = self.get("run.mode", None)
+        if mode is not None:
+            if mode not in RUN_MODES:
+                found.append("run.mode: %r is not one of %s" % (mode, sorted(RUN_MODES)))
+            elif RUN_MODES[mode] is not None:
+                found.append("run.mode = %r does not work yet: %s"
+                             % (mode, RUN_MODES[mode]))
 
         edges = self.get("geometry.lattice_edges", [])
         if len(edges) != 3 or not all(isinstance(e, int) and e > 0 for e in edges):
@@ -326,6 +418,10 @@ def main():
           % (cfg.lattice_edges, cfg.lattice_spacing_m, cfg.radius_m))
     print("Membrane proteins: %d, lipids: %d"
           % (len(cfg.membrane_proteins), len(cfg.lipid_areas_nm2)))
+    print("Run mode: %s" % cfg.get("run.mode", "not set"))
+    print("Processes: %s"
+          % ", ".join("%s=%s" % (name, cfg.get("processes.%s.method" % name, "—"))
+                      for name in sorted(PROCESSES)))
 
     if problems:
         print("\nMissing (%d):" % len(problems))

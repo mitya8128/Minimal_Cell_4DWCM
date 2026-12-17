@@ -52,16 +52,49 @@ division_rule = "volume_doubling"
 timestep_s = 5.0e-5
 hook_steps = 250
 write_steps = 20000
-dna_update_s = 4.0
-cme_update_s = 1.0
-ode_update_s = 1.0
-translation_update_hooks = 8
+# Exchange periods and formalisms live in the [processes] section below.
 # How often the wide counts_and_fluxes.csv is rebuilt from the row file.
 # The row file is appended every simulated second, the wide one every this many
 # seconds and at the end of the run. 0 means only at the end.
 wide_counts_every_s = 100
 save_every_hooks = 80
 rnap_spacing_nt = 400
+
+# Which formalism computes which process, and how often it exchanges state.
+# update_s is simulated time between exchanges; these numbers used to sit in
+# Hook.py as "+= 4.0". The value "off" switches a process off.
+#
+# Not every combination is implemented: cellconfig.py checks method and says
+# what is missing instead of silently using something else.
+
+[processes.transcription]
+# RNA polymerase binding to the gene is computed in RDME (spatially, in the DNA
+# region), and elongation in the global CME: it has no spatial dependence.
+# These are two halves of one process, not alternatives.
+method = "rdme+cme"
+
+[processes.translation]
+method = "rdme"
+update_hooks = 8
+
+[processes.metabolism]
+method = "ode"
+update_s = 1.0
+
+[processes.global_cme]
+# Transcription elongation and tRNA charging.
+method = "cme"
+update_s = 1.0
+
+[processes.chromosome]
+# Brownian dynamics in the external program btree_chromo.
+method = "bd"
+update_s = 4.0
+
+[run]
+# 4d is the current hybrid. well_stirred and hybrid cannot yet be assembled
+# from this repository, see the comment in cellconfig.py.
+mode = "4d"
 
 [membrane]
 # Area of one membrane protein, nm^2.
