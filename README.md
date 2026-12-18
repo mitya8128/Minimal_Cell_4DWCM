@@ -36,6 +36,7 @@ The python file ```Whole_Cell_Minimal_Cell.py``` is the main executable for the 
 | --dnaSoftwareDirectory | -dsd | Directory containing the ```btree_chromo/``` and ```sc_chain_generation/``` directories. |
 | --dnaRngSeed | -drs | Integer RNG seed that will be used for the chromosome programs. |
 | --workingDirectory | -wd | Directory where the simulation is being run in. Defaults to current directory, no input is needed. Only necessary to change on clusters. |
+| --config | -cfg | Cell configuration file (TOML). Defaults to ```cells/syn3A/cell.toml```, so syn3A runs need no input here. |
 
 Example executable:
 
@@ -51,11 +52,81 @@ This python executable has the same input variables as the original script. This
 
 The ```simTime``` variable is how much more biological time you want to run. If you have simulated 3600 seconds and want to reach a total of 6000 seconds, you would give an input of 2400 for this variable.
 
+## Cell configuration
+
+Everything that belongs to the cell rather than to the method lives in one TOML
+file, and the model code reads it through ```cellconfig.py```. The file for
+syn3A is ```cells/syn3A/cell.toml```; it is the default, so the commands above
+are unchanged. To run another cell, copy the directory and pass the new file:
+
+```
+python Whole_Cell_Minimal_Cell.py -od replicate1 -t 1200 -cd 1 -drs 13 \
+    -dsd /path/to/Software/ -cfg cells/myCell/cell.toml
+```
+
+The file holds the gene locus tags the code needs by role (dnaA, the replisome,
+SecY, the RNases, the RNA polymerase subunits, SMC, the rRNA genes), the
+genetic code table, the paths to the data tables under ```input_data/```, the
+lattice geometry, the exchange schedule, the membrane protein list with the
+lipid areas, and the kinetic constants of genetic information processing.
+
+Before a long run, check that a configuration is complete:
+
+```
+python cellconfig.py --config cells/syn3A/cell.toml
+python cellconfig.py --config cells/myCell/cell.toml --genome
+```
+
+The first form validates keys, types and data files. ```--genome``` also reads
+the GenBank file and reports locus tags the configuration names but the genome
+does not contain.
+
+### Which formalism computes which process
+
+The ```[processes]``` section says how each process is computed and how often
+it exchanges state with the others. These periods used to be ```+= 4.0```
+literals in ```Hook.py```.
+
+```
+[processes.chromosome]
+method = "bd"        # bd | off
+update_s = 4.0
+```
+
+```method = "off"``` skips a process entirely, which is useful for isolating
+one part of the model: metabolism, the chromosome and the global CME can each
+be switched off without touching the code.
+
+Not every value is implemented, and ```cellconfig.py``` refuses the rest while
+naming what is missing. In particular there is no switch between RDME and CME
+for transcription, because the two are not alternatives: RNA polymerase binding
+to a gene is computed in RDME, spatially, in the DNA region, and elongation in
+the global CME, which has no spatial dependence. The global CME in this model
+is the non-spatial half of one hybrid process, not a well-stirred variant of
+the model.
+
+## Output files
+
+```counts_and_fluxes.csv``` has the same layout and the same values as before,
+but it is no longer rewritten in full every simulated second. Each second is
+appended as one row to ```counts_and_fluxes.rows.csv```, and the wide file is
+rebuilt from it every ```schedule.wide_counts_every_s``` seconds and at the end
+of the run. During a run the wide file therefore lags behind the row file by up
+to that many seconds. After an interrupted run, rebuild it from the rows:
+
+```
+python rows_to_wide.py <output directory>
+```
+
 ## Descriptions of Simulation Files
 
 | File Name | Description |
 |-----------|-------------|
 |```input_data/``` | Directory containing initial conditions, kinetic parameters, and other data used to initialize the whole-cell model. |
+|```cells/``` | One directory per cell, each holding a ```cell.toml``` configuration. |
+| ``` cellconfig.py ``` | Reads and validates the cell configuration, and serves its values to the rest of the model. Runnable on its own as a checker. |
+| ``` datacache.py ``` | Memoises the spreadsheet sheets and the SBML document, which do not change during a run. |
+| ``` rows_to_wide.py ``` | Rebuilds the wide ```counts_and_fluxes.csv``` from the row file after an interrupted run. |
 | ``` Communicate.py ``` | Procedures used to communicate counts of molecules between different methodologies. For example, extraction of enzyme counts from RDME to use in rates of ODE reactions. |
 | ``` Diffusion.py ``` | Sets the diffudion rules for all molecules that are put into the RDME lattice. |
 | ``` Division.py ``` | Updates cell morphology and particle positions on the RDME lattice during cell division. |
