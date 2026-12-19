@@ -7,6 +7,7 @@ Create a global CME simulation
 ##### CME Model #####
 
 import Rxns_CME
+import cellconfig
 
 from pyLM import CME
 
@@ -96,6 +97,15 @@ def constructCME(csim, sim_properties):
         else:
         
             Rxns_CME.transcription(csim, sim_properties, locusTag, rnasequence)
+            
+            # With transcription.method = "cme" the binding half of
+            # transcription moves here from the RDME lattice; see
+            # Rxns_CME.RNAPbinding. The long rRNA genes above keep their
+            # binding in RDME: their two halves use different species names
+            # and reconciling them is a separate change.
+            if cellconfig.get().method('transcription') == 'cme':
+                
+                Rxns_CME.RNAPbinding(csim, sim_properties, locusTag)
         
     Rxns_CME.tRNAcharging(csim, sim_properties)
     

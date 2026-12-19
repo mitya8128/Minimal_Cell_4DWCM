@@ -112,8 +112,17 @@ REQUIRED = [
 PROCESSES = {
     "transcription": {
         "rdme+cme": None,
-        "cme": "needs the well-stirred transcription rate law (one reaction "
-               "gene -> gene + mRNA) from Minimal_Cell/CME_ODE",
+        # The binding half is written: Rxns_CME.RNAPbinding puts the same
+        # reaction in the global CME with the constant converted to the whole
+        # cell, which is the D -> infinity limit of the RDME one. What is still
+        # missing before a run: the long rRNA genes, whose RDME and CME halves
+        # use different species names, and who owns the gene and polymerase
+        # counts while both solvers hold them.
+        "cme": "the binding half is written but not yet connected: the long "
+               "rRNA genes still bind in RDME, and count ownership between "
+               "RDME and the global CME is not settled",
+        "cme_2022": "needs the lumped rate law of Minimal_Cell/CME_ODE (one "
+                    "reaction gene -> gene + mRNA, kcat 0.155*187/493*20)",
         "off": None,
     },
     "translation": {
@@ -144,7 +153,11 @@ PROCESSES = {
 # transcription and translation, which does not exist yet.
 RUN_MODES = {
     "4d": None,
-    "well_stirred": "needs well-stirred transcription and translation",
+    # A well-stirred run has no lattice at all, so besides well-stirred
+    # transcription it needs translation, growth and division, and the writing
+    # of results, none of which can read particle positions.
+    "well_stirred": "needs well-stirred transcription and translation, and a "
+                    "path through Hook that never touches the lattice",
     "hybrid": "needs well-stirred transcription and translation",
 }
 

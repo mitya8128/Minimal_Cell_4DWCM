@@ -105,6 +105,30 @@ def RNAP_binding(sim, sim_properties, locusTag):
 
 
 #########################################################################################
+def RNAP_binding_wellmixed(sim_properties, locusTag):
+    """The same binding constant for a well-mixed compartment.
+
+    RNAP_binding returns a deterministic second-order constant in M^-1 s^-1.
+    jLM takes it as such and divides it by N_A times the volume of ONE
+    subvolume, because in RDME the gene and the polymerase have to meet inside
+    one voxel. The global CME takes stochastic constants instead, and its
+    compartment is the whole cell, so the same constant is divided by N_A times
+    the cell volume. That is the D -> infinity limit of the RDME reaction: the
+    polymerase is equally likely to be anywhere, so the binding flux no longer
+    depends on where the gene sits. The ratio of the two is the ratio of the
+    volumes, about 3e-5 for a 10 nm voxel in a 3.4e-17 L cell.
+
+    The cell volume grows during a run, and the global CME is rebuilt every
+    simulated second, so this is recomputed from the current volume each time.
+    """
+
+    k_deterministic = RNAP_binding(None, sim_properties, locusTag) # M^-1 s^-1
+
+    return k_deterministic / (avgdr * sim_properties['volume_L'])
+#########################################################################################
+
+
+#########################################################################################
 def TranslationRate(aasequence):
     """
     Inputs:

@@ -91,6 +91,33 @@ def transcriptionLong(csim, sim_properties, locusTag, rnasequence):
 
 
 #########################################################################################
+def RNAPbinding(csim, sim_properties, locusTag):
+    """RNA polymerase binding to a gene, as a well-mixed reaction.
+
+    Only for transcription.method = "cme". In the 4D model this reaction lives
+    in the DNA region of the RDME lattice; here the same reaction, with the same
+    constant converted to the whole cell, is put in the global CME, which is the
+    D -> infinity limit of it. Elongation is unchanged: it is in the global CME
+    in both cases.
+    """
+
+    locusNum = locusTag.split('_')[1]
+
+    k_on = GIP.RNAP_binding_wellmixed(sim_properties, locusTag)
+
+    for chromosome in (1, 2):
+
+        gene = 'G_' + locusNum + '_C' + str(chromosome)
+
+        RNAP_gene = 'RP_' + locusNum + '_C' + str(chromosome)
+
+        csim.addReaction((gene, 'RNAP'), RNAP_gene, k_on)
+
+    return None
+#########################################################################################
+
+
+#########################################################################################
 def tRNAcharging(csim, sim_properties):
     """
     Inputs:
